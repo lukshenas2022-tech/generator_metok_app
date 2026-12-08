@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌐 Генератор карты UTM-меток — Техспец Ксения</title>
+<style>
+  :root {
+    --bg: #0c0d10;
+    --panel: #14161b;
+    --panel-2: #1a1d24;
+    --input: #111318;
+    --border: #2a2e38;
+    --gold: #f5b82e;
+    --gold-soft: rgba(245, 184, 46, 0.14);
+    --gold-border: rgba(245, 184, 46, 0.45);
+    --red: #e53935;
+    --red-hover: #c62828;
+    --text: #f3f4f6;
+    --muted: #8b92a1;
+    --gray-pill: #232730;
+    --gray-pill-border: #383e4c;
+    --dd-bg: #14161b;
+    --dd-hint-bg: #262112;
+    --dd-hint-text: #f3c64f;
+    --dd-hover: #1e222b;
+    --row-border: #20242e;
+    --th-bg: #181b22;
+    --link-color: #60a5fa;
+  }
+
+  body.light-theme {
+    --bg: #f3f4f6;
+    --panel: #ffffff;
+    --panel-2: #f8fafc;
+    --input: #ffffff;
+    --border: #d1d5db;
+    --gold: #d97706;
+    --gold-soft: rgba(217, 119, 6, 0.12);
+    --gold-border: rgba(217, 119, 6, 0.45);
+    --red: #dc2626;
+    --red-hover: #b91c1c;
+    --text: #111827;
+    --muted: #4b5563;
+    --gray-pill: #e5e7eb;
+    --gray-pill-border: #cbd5e1;
+    --dd-bg: #ffffff;
+    --dd-hint-bg: #fef3c7;
+    --dd-hint-text: #92400e;
+    --dd-hover: #f3f4f6;
+    --row-border: #e5e7eb;
+    --th-bg: #f1f5f9;
+    --link-color: #2563eb;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.45;
+    padding: 18px 22px 40px;
+    transition: background 0.2s, color 0.2s;
+  }
+
+  .container { max-width: 1440px; margin: 0 auto; }
+
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .brand h1 {
+    font-size: 21px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-toggle-top {
+    background: var(--panel-2);
+    color: var(--gold);
+    border: 1px solid var(--gold-border);
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .btn-toggle-top:hover { background: var(--gold-soft); }
+  body.hints-off #toggleHintsBtn {
+    color: var(--muted);
+    border-color: var(--border);
+  }
+
+  .author-bar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+  }
+  .author-bar span { color: var(--muted); font-weight: 600; margin-right: 2px; }
+  .author-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--panel-2);
+    color: var(--text);
+    text-decoration: none;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-weight: 500;
+    transition: 0.15s;
+  }
+  .author-link:hover { border-color: var(--gold); color: var(--gold); }
+
+  .guide-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+  .guide-toggle {
+    width: 100%;
+    background: transparent;
+    border: none;
+    color: var(--gold);
+    padding: 10px 14px;
+    text-align: left;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .guide-toggle .arrow { transition: transform 0.2s; font-size: 11px; }
+  .guide-box.open .guide-toggle .arrow { transform: rotate(90deg); }
+  .guide-content {
+    display: none;
+    padding: 0 14px 14px;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+  }
+  .guide-box.open .guide-content { display: grid; }
+  .guide-step {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+  }
+  .guide-step b { color: var(--gold); display: block; margin-bottom: 4px; }
+
+  body.hints-off .hint-block { display: none !important; }
+
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
+  }
+
+  .row-top {
+    display: grid;
+    grid-template-columns: 1.1fr 1.2fr 1.4fr 1.15fr;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .row-utm {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+
+  @media (max-width: 1180px) {
+    .row-top { grid-template-columns: 1fr 1fr; }
+    .row-utm { grid-template-columns: repeat(2, 1fr); }
+  }
+  @media (max-width: 640px) {
+    .row-top, .row-utm { grid-template-columns: 1fr; }
+  }
+
+  .field { position: relative; }
+  .field label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 5px;
+    font-weight: 500;
+  }
+  .field label .req { color: var(--red); font-weight: 700; }
+
+  .input-group {
+    display: flex;
+    align-items: stretch;
+    gap: 5px;
+  }
+
+  .input-wrap {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: center;
+  }
+
+  input[type="text"], input[type="date"] {
+    width: 100%;
+    background: var(--input);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 8px 26px 8px 10px;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  input[type="text"]:focus, input[type="date"]:focus { border-color: var(--gold); }
+  input::placeholder { color: #6b7280; }
+
+  .caret {
+    position: absolute;
+    right: 8px;
+    color: var(--gold);
+    font-size: 9px;
+    pointer-events: none;
+  }
+
+  .btn-add-opt {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: 0.15s;
+  }
+  .btn-add-opt:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* УЗКИЕ КОМПАКТНЫЕ ВЫПАДАЮЩИЕ СПИСКИ ПО ШИРИНЕ INPUT-WRAP */
+  .dropdown {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    width: 100%;
+    max-height: 215px;
+    overflow-y: auto;
+    background: var(--dd-bg);
+    border: 1.5px solid var(--gold);
+    border-radius: 8px;
+    box-shadow: 0 10px 24px rgba(0,0,0,0.55);
+    z-index: 90;
+  }
+  .input-wrap.open .dropdown,
+  .input-wrap:hover .dropdown { display: block; }
+
+  .dd-hint {
+    background: var(--dd-hint-bg);
+    color: var(--dd-hint-text);
+    font-size: 10.5px;
+    line-height: 1.3;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--gold-border);
+  }
+
+  .dd-empty {
+    padding: 9px 8px;
+    text-align: center;
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .dd-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 4px 8px;
+    border-bottom: 1px solid var(--row-border);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .dd-item:last-child { border-bottom: none; }
+  .dd-item:hover { background: var(--dd-hover); }
+
+  .dd-val {
+    color: var(--text);
+    font-size: 11.5px;
+    line-height: 1.25;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .dd-del {
+    background: rgba(229, 57, 53, 0.14);
+    border: 1px solid rgba(229, 57, 53, 0.45);
+    color: #ff6b6b;
+    width: 17px;
+    height: 17px;
+    border-radius: 4px;
+    font-size: 10px;
+    line-height: 1;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dd-del:hover { background: var(--red); color: #fff; }
+
+  .date-box {
+    border: 1px dashed rgba(229, 57, 53, 0.55);
+    border-radius: 9px;
+    padding: 5px 8px;
+    background: var(--panel-2);
+  }
+  .date-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .date-controls input[type="date"] {
+    padding: 5px 7px;
+    font-size: 12px;
+  }
+  .date-code {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 6px;
+    font-family: monospace;
+    font-size: 11.5px;
+    color: var(--gold);
+    font-weight: 700;
+  }
+  .btn-mini {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-mini:hover { border-color: var(--gold); color: var(--gold); }
+
+  .preview-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+  }
+  .preview-url {
+    flex: 1;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: var(--text);
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+
+  .actions-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .actions-left, .actions-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    border: 1px solid transparent;
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: 0.15s;
+  }
+  .btn-gold { background: var(--gold); color: #111; }
+  .btn-gold:hover { filter: brightness(1.08); }
+  .btn-white { background: #f3f4f6; color: #111; border-color: #d1d5db; }
+  .btn-white:hover { background: #ffffff; }
+  .btn-red { background: var(--red); color: #fff; }
+  .btn-red:hover { background: var(--red-hover); }
+  .btn-dark { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+  .btn-dark:hover { border-color: var(--gold); }
+
+  .json-note {
+    font-size: 11px;
+    color: var(--muted);
+    max-width: 250px;
+    line-height: 1.3;
+  }
+
+  .packages-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .pkg-label { font-size: 12px; color: var(--muted); }
+  .pkg-pill {
+    background: var(--gray-pill);
+    color: var(--text);
+    border: 1px solid var(--gray-pill-border);
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .pkg-pill:hover { border-color: var(--gold); }
+  .pkg-pill.active {
+    background: #374151;
+    border-color: #9ca3af;
+    color: #ffffff;
+  }
+
+  .table-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .toolbar-left, .toolbar-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  select.pkg-select {
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .search-input {
+    width: 220px !important;
+    padding: 8px 11px !important;
+  }
+
+  .table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 1020px;
+  }
+
+  th {
+    background: var(--th-bg);
+    color: var(--gold);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    text-align: left;
+    padding: 10px 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--row-border);
+    vertical-align: middle;
+    font-size: 13px;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr.disabled-row { opacity: 0.45; }
+
+  /* ТУМБЛЕР ВКЛ / ВЫКЛ */
+  .switch {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: #374151;
+    transition: 0.2s;
+    border-radius: 20px;
+  }
+  .slider:before {
+    position: absolute;
+    content: "";
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.2s;
+    border-radius: 50%;
+  }
+  .switch input:checked + .slider { background-color: var(--gold); }
+  .switch input:checked + .slider:before { transform: translateX(16px); }
+
+  td input.cell-edit {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--text);
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    width: 100%;
+  }
+  td input.cell-edit:hover,
+  td input.cell-edit:focus {
+    background: var(--input);
+    border-color: var(--border);
+  }
+
+  /* ОДНА СТРОКА С МНОГОТОЧИЕМ КАК НА СКРИНШОТЕ */
+  .final-url-cell {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: var(--link-color);
+    max-width: 290px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .row-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn-copy-row {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .btn-copy-row:hover { border-color: var(--gold); color: var(--gold); }
+
+  .btn-del-row {
+    background: rgba(229, 57, 53, 0.14);
+    border: 1px solid rgba(229, 57, 53, 0.45);
+    color: #ff6b6b;
+    border-radius: 6px;
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .btn-del-row:hover { background: var(--red); color: #fff; }
+
+  .empty-table {
+    text-align: center;
+    padding: 28px 16px;
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .promo-footer {
+    margin-top: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 8px 14px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+  .promo-footer b { color: var(--text); }
+  .promo-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .promo-code-btn {
+    background: var(--panel-2);
+    color: var(--gold);
+    border: 1px solid var(--gold-border);
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .promo-code-btn:hover { background: var(--gold-soft); }
+  .promo-link {
+    background: var(--red);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+  }
+  .promo-link:hover { background: var(--red-hover); }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    right: 18px;
+    background: #1f242d;
+    color: #fff;
+    border: 1px solid var(--gold);
+    border-radius: 9px;
+    padding: 10px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.6);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(10px);
+    transition: 0.2s;
+    z-index: 999;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+/* UTM column switches */
+.th-toggle { display:inline-flex; align-items:center; gap:5px; cursor:pointer; }
+.th-toggle input { accent-color:var(--gold); cursor:pointer; }
+#restoreColumns { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; }
+#mapTable.hide-utm_source .col-utm_source,
+#mapTable.hide-utm_medium .col-utm_medium,
+#mapTable.hide-utm_campaign .col-utm_campaign,
+#mapTable.hide-utm_content .col-utm_content,
+#mapTable.hide-utm_term .col-utm_term { display:none; }
+
+/* Responsive layout and touch controls */
+.field, .input-wrap, .preview-url { min-width: 0; }
+.table-wrap { max-width: 100%; }
+.table-scroll-hint { display: none; }
+@media (max-width: 820px) {
+  .date-controls { flex-wrap: wrap; }
+  .date-controls input[type="date"] { flex: 1 1 130px; min-width: 0; }
+}
+@media (max-width: 640px) {
+  body { padding: 14px 12px 28px; }
+  .card { padding: 14px; }
+  .brand, .topbar, .author-bar { min-width: 0; max-width: 100%; }
+  .brand h1 { font-size: 20px; line-height: 1.3; }
+  .guide-content { grid-template-columns: minmax(0, 1fr); }
+  .guide-step, .field label { font-size: 14px; overflow-wrap: anywhere; }
+  .input-group { gap: 6px; }
+  input[type="text"], input[type="date"], select.pkg-select,
+  td input.cell-edit { font-size: 16px; min-height: 44px; }
+  .btn, .btn-toggle-top, .btn-add-opt, .btn-mini, .author-link,
+  .pkg-pill, .btn-copy-row, .btn-del-row, .promo-code-btn, .promo-link {
+    min-height: 44px; font-size: 14px;
+  }
+  .btn { justify-content: center; white-space: normal; }
+  .btn-add-opt { padding: 0 8px; font-size: 12px; }
+  .dd-item { min-height: 48px; }
+  .dd-val { font-size: 14px; white-space: normal; overflow-wrap: anywhere; }
+  .dd-del { width: 44px; height: 44px; }
+  .dd-hint, .dd-empty { font-size: 13px; }
+  .preview-bar { flex-direction: column; align-items: stretch; }
+  .preview-url { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
+  .actions-bar, .actions-left, .actions-right, .table-toolbar,
+  .toolbar-left, .toolbar-right { width: 100%; }
+  .actions-left > .btn, .actions-right > .btn,
+  .toolbar-right > .btn { width: 100%; }
+  .json-note { max-width: none; font-size: 13px; }
+  .toolbar-left > select, .search-input { width: 100% !important; min-width: 0; }
+  .toolbar-left > .btn { flex: 1 1 120px; }
+  .promo-actions { flex-wrap: wrap; width: 100%; }
+  .promo-actions > * { display: inline-flex; align-items: center; justify-content: center; flex: 1 1 150px; }
+  .promo-footer { font-size: 14px; }
+  .toast { left: 12px; right: 12px; bottom: 12px; overflow-wrap: anywhere; }
+  .table-scroll-hint { display: block; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+  .table-wrap { -webkit-overflow-scrolling: touch; }
+  .table-wrap:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  .th-toggle { min-height: 44px; }
+  .col-toggle { width: 22px; height: 22px; }
+  .empty-table { text-align: left; }
+  .empty-table > span { display: block; max-width: calc(100vw - 90px); }
+}
+</style>
+<link rel="manifest" href="./manifest.webmanifest">
+<meta name="theme-color" content="#0c0d10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="UTM Ксения">
+<link rel="apple-touch-icon" href="./icon-180.png">
+</head>
+<body>
+<div class="container">
+
+  <div class="topbar">
+    <div class="brand">
+      <h1>🌐 Генератор карты UTM-меток</h1>
+      <button type="button" class="btn-toggle-top" id="toggleHintsBtn">💡 Подсказки: ВКЛ</button>
+      <button type="button" class="btn-toggle-top" id="toggleThemeBtn">🌙 Тёмная</button>
+    </div>
+
+    <div class="author-bar">
+      <span>Техспец Ксения:</span>
+      <a class="author-link" href="https://ksushalukshenas.getcourse.ru/tehspec-ksenia" target="_blank" rel="noopener">🌐 Мой сайт</a>
+      <a class="author-link" href="https://t.me/lucshenas" target="_blank" rel="noopener">✈ Telegram</a>
+      <a class="author-link" href="https://lukshenas2022-tech.github.io/brif/" target="_blank" rel="noopener">📋 Бриф на воронку</a>
+    </div>
+  </div>
+
+  <div class="guide-box hint-block" id="guideBox">
+    <button type="button" class="guide-toggle" id="guideToggle">
+      <span class="arrow">▶</span>
+      <span>❓ Как работать с генератором (куда нажимать — 4 простых шага)</span>
+    </button>
+    <div class="guide-content">
+      <div class="guide-step">
+        <b>1. Создайте пакет и форму</b>
+        Впишите название пакета (например, «Запуск») и название формы («Регистрация»). Переключаться между пакетами можно через список или серые плашки ниже.
+      </div>
+      <div class="guide-step">
+        <b>2. Выберите канал и метки</b>
+        Обязательно заполните только <b>utm_source</b>. Наведите курсор на любое поле — откроется список. Свои метки сохраняйте кнопкой «+ В список», лишние удаляйте крестиком ✕.
+      </div>
+      <div class="guide-step">
+        <b>3. Набивайте ссылки подряд</b>
+        Нажмите «+ Добавить строку в карту». Пакет, форма и ссылка останутся заполненными, а курсор сразу перейдёт в канал — выбирайте следующий источник.
+      </div>
+      <div class="guide-step">
+        <b>4. Правьте и копируйте в таблицу</b>
+        Любую ячейку можно поправить прямо в строке, отключить тумблером или скопировать в Google Таблицы одной кнопкой.
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="row-top">
+      <div class="field" data-list="packages">
+        <label>Название пакета (введите своё или выберите):</label>
+        <div class="input-group">
+          <div class="input-wrap">
+            <input type="text" id="pkgInput" placeholder="Например: Запуск курса" autocomplete="off">
+            <span class="caret">▼</span>
+            <div class="dropdown">
+              <div class="dd-hint hint-block">Шаг 1 (необязательно). Укажите название пакета или запуска.</div>
+              <div class="dd-items"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-add-opt" data-add="packages" data-target="pkgInput">+ В список</button>
+        </div>
+      </div>
+
+      <div class="field" data-list="forms">
+        <label>Название формы / посадочной страницы:</label>
+        <div class="input-group">
+          <div class="input-wrap">
+            <input type="text" id="formInput" placeholder="Например: Регистрация на веб" autocomplete="off">
+            <span class="caret">▼</span>
+            <div class="dropdown">
+              <div class="dd-hint hint-block">Шаг 2. Укажите форму или кнопку для различения ссылок.</div>
+              <div class="dd-items"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-add-opt" data-add="forms" data-target="formInput">+ В список</button>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Базовая ссылка на лендинг / форму:</label>
+        <div class="input-wrap">
+          <input type="text" id="urlInput" placeholder="https://site.ru/page" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Дата для подстановки {DATE} (ДДММГГ):</label>
+        <div class="date-box">
+          <div class="date-controls">
+            <input type="date" id="datePicker">
+            <span class="date-code" id="dateCode">071226</span>
+            <button type="button" class="btn-mini" id="btnToday">Сег.</button>
+            <button type="button" class="btn-mini" id="btnTomorrow">Зав.</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="row-utm">
+      <div class="field" data-list="utm_source">
+        <label>Источник (utm_source) <span class="req">*</span></label>
+        <div class="input-group">
+          <div class="input-wrap">
+            <input type="text" id="utm_source" placeholder="telegram, vk, yandex..." autocomplete="off">
+            <span class="caret">▼</span>
+            <div class="dropdown">
+              <div class="dd-hint hint-block">Шаг 3 (обязательно). Площадка или канал трафика.</div>
+              <div class="dd-items"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-add-opt" data-add="utm_source" data-target="utm_source">+ В список</button>
+        </div>
+      </div>
+
+      <div class="field" data-list="utm_medium">
+        <label>Тип трафика (utm_medium)</label>
+        <div class="input-group">
+          <div class="input-wrap">
+            <input type="text" id="utm_medium" placeholder="Необязательно" autocomplete="off">
+            <span class="caret">▼</span>
+            <div class="dropdown">
+              <div class="dd-hint hint-block">Шаг 4. Формат размещения или оставьте пустым.</div>
+              <div class="dd-items"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-add-opt" data-add="utm_medium" data-target="utm_medium">+ В список</button>
+        </div>
+      </div>
+
+      <div class="field" data-list="utm_campaign">
+        <label>Кампания (utm_campaign)</label>
+        <div class="input-group">
+          <div class="input-wrap">
+            <input type="text" id="utm_campaign" placeholder="Необязательно" autocomplete="off">
+            <span class="caret">▼</span>
+            <div class="dropdown">
+              <div class="dd-hint hint-block">Шаг 5. Название запуска. {date} подставит дату.</div>
+              <div class="dd-items"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-add-opt" data-add="utm_campaign" data-target="utm_campaign">+ В список</button>
+        </div>
+      </div>
+
+      <div class="field" data-list="utm_content">
+        <label>Объявление / место (utm_content)</label>
+        <div class="input-group">
+          <div class="input-wrap">
+            <input type="text" id="utm_content" placeholder="Необязательно" autocomplete="off">
+            <span class="caret">▼</span>
+            <div class="dropdown">
+              <div class="dd-hint hint-block">Шаг 6. Формат креатива или кнопка.</div>
+              <div class="dd-items"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-add-opt" data-add="utm_content" data-target="utm_content">+ В список</button>
+        </div>
+      </div>
+
+      <div class="field" data-list="utm_term">
+        <label>Ключ / сегмент (utm_term)</label>
+        <div class="input-group">
+          <div class="input-wrap">
+            <input type="text" id="utm_term" placeholder="Необязательно" autocomplete="off">
+            <span class="caret">▼</span>
+            <div class="dropdown">
+              <div class="dd-hint hint-block">Шаг 7. Ключевое слово или сегмент базы.</div>
+              <div class="dd-items"></div>
+            </div>
+          </div>
+          <button type="button" class="btn-add-opt" data-add="utm_term" data-target="utm_term">+ В список</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="preview-bar">
+      <div class="preview-url" id="previewUrl">https://example.com/</div>
+      <button type="button" class="btn btn-white" id="copyPreviewBtn">📋 Копировать превью</button>
+    </div>
+
+    <div class="actions-bar">
+      <div class="actions-left">
+        <button type="button" class="btn btn-gold" id="addRowBtn">+ Добавить строку в карту</button>
+        <button type="button" class="btn btn-dark" id="undoBtn">↩ Вернуть удалённую (<span id="undoCount">0</span>)</button>
+      </div>
+
+      <div class="actions-right">
+        <button type="button" class="btn btn-dark" id="resetListsBtn">↺ Сбросить справочники</button>
+        <button type="button" class="btn btn-dark" id="exportJsonBtn">⬇ Экспорт JSON</button>
+        <button type="button" class="btn btn-dark" id="importJsonBtn">⬆ Импорт JSON</button>
+        <input type="file" id="importFileInput" accept=".json" style="display:none">
+        <span class="json-note hint-block">JSON — резервная копия ваших пакетов и списков для переноса на другой ПК</span>
+      </div>
+    </div>
+
+    <div class="packages-strip" id="packagesStrip">
+      <span class="pkg-label">Сохранённые пакеты: пока нет — добавьте первую строку выше</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="table-toolbar">
+      <div class="toolbar-left">
+        <select class="pkg-select" id="pkgFilterSelect">
+          <option value="__ALL__">Все пакеты в карте (0)</option>
+        </select>
+        <input type="text" class="search-input" id="searchInput" placeholder="Поиск по форме и меткам...">
+        <button type="button" class="btn btn-dark" id="enableAllBtn">Включить все</button>
+        <button type="button" class="btn btn-dark" id="disableAllBtn">Выключить все</button>
+      </div>
+
+      <div class="toolbar-right">
+        <button type="button" class="btn btn-white" id="copySheetsBtn">📋 Копировать для Google Таблиц (<span id="countSheets">0</span>)</button>
+        <button type="button" class="btn btn-red" id="copyUtmUrlBtn">📑 Копировать UTM + Ссылка (<span id="countUtmUrl">0</span>)</button>
+        <button type="button" class="btn btn-dark" id="copyLinksBtn">🔗 Только ссылки (<span id="countLinks">0</span>)</button>
+      </div>
+    </div>
+
+    <p class="table-scroll-hint">↔ Проведите по таблице вбок, чтобы увидеть все столбцы.</p>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="Карта UTM-меток — горизонтальная прокрутка">
+      <div id="restoreColumns" aria-label="Вернуть скрытые столбцы"></div><table id="mapTable">
+        <thead>
+          <tr>
+            <th style="width:54px">ВКЛ</th>
+            <th style="width:40px">#</th>
+            <th>ФОРМА / ПОСАДОЧНАЯ</th>
+            <th class="col-utm_source"><label class="th-toggle"><input type="checkbox" class="col-toggle" data-col="utm_source" checked>UTM_SOURCE</label></th>
+            <th class="col-utm_medium"><label class="th-toggle"><input type="checkbox" class="col-toggle" data-col="utm_medium" checked>UTM_MEDIUM</label></th>
+            <th class="col-utm_campaign"><label class="th-toggle"><input type="checkbox" class="col-toggle" data-col="utm_campaign" checked>UTM_CAMPAIGN</label></th>
+            <th class="col-utm_content"><label class="th-toggle"><input type="checkbox" class="col-toggle" data-col="utm_content" checked>UTM_CONTENT</label></th>
+            <th class="col-utm_term"><label class="th-toggle"><input type="checkbox" class="col-toggle" data-col="utm_term" checked>UTM_TERM</label></th>
+            <th>ИТОГОВАЯ ССЫЛКА</th>
+            <th style="width:118px">ДЕЙСТВИЯ</th>
+          </tr>
+        </thead>
+        <tbody id="mapTableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="promo-footer hint-block">
+    <span>🎁 Бонус для сборки воронок в <b>Salebot</b>: 10 дней полного доступа ко всем функциям по промокоду <b>KSENIA</b></span>
+    <div class="promo-actions">
+      <button type="button" class="promo-code-btn" id="copyPromoBtn">📋 Промокод: KSENIA</button>
+      <a class="promo-link" href="https://salebot.pro" target="_blank" rel="noopener">Перейти в Salebot ↗</a>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">Скопировано!</div>
+
+<script>
+(function () {
+  const DEFAULT_LISTS = {
+    packages: ["ПЗ", "П4", "Запуск", "Автоворонка", "Вебинар", "Марафон", "Лид-магнит", "Клуб / Подписка", "Предзапись"],
+    forms: ["Регистрация на веб", "Скачать лид-магнит", "Запись на диагностику", "Оплата основного курса", "Анкета предзаписи", "Вход в Telegram-бота"],
+    utm_source: ["telegram", "vk", "yandex", "instagram", "youtube", "email", "whatsapp", "bothelp", "salebot", "getcourse", "tenchat", "dzen", "avito", "threads", "rutube", "blogger", "partner", "qr"],
+    utm_medium: ["cpc", "cpm", "social", "post", "stories", "reels", "shorts", "video", "email", "bot", "banner", "organic", "target", "seeding", "bio", "broadcast"],
+    utm_campaign: ["webinar_{date}", "launch_{date}", "autofunnel", "marafon_{date}", "intensiv_{date}", "sale_{date}", "leadmagnet_{date}", "club_{date}", "warmup_{date}", "retarget_{date}"],
+    utm_content: ["post_{date}", "stories_{date}", "reels_{date}", "video_{date}", "shorts_{date}", "btn_main", "btn_bottom", "link_bio", "pin_post", "mailing_{date}", "banner_1", "banner_2"],
+    utm_term: ["warm", "cold", "base", "lookalike", "retarget", "vip", "subscribers", "no_buy", "visited_web", "geo_rf", "geo_rb"]
+  };
+
+  const STORAGE_KEY = "utm_map_ksenia_v3";
+
+
+  const columnKeys = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'];
+  let savedColumns = {};
+  try { savedColumns = JSON.parse(localStorage.getItem('utm_cols_v1') || '{}') || {}; } catch (_) {}
+  const visibleColumns = Object.fromEntries(columnKeys.map(k => [k, savedColumns[k] !== false]));
+  function applyColumnVisibility() {
+    const table = document.getElementById('mapTable');
+    const restore = document.getElementById('restoreColumns');
+    restore.replaceChildren();
+    columnKeys.forEach(k => {
+      table.classList.toggle('hide-' + k, !visibleColumns[k]);
+      table.querySelector('.col-toggle[data-col="' + k + '"]').checked = visibleColumns[k];
+      if (!visibleColumns[k]) {
+        const button = document.createElement('button');
+        button.type = 'button'; button.className = 'btn btn-dark';
+        button.textContent = 'Вернуть ' + k;
+        button.addEventListener('click', () => setColumnVisibility(k, true));
+        restore.appendChild(button);
+      }
+    });
+    const empty = table.querySelector('.empty-table');
+    if (empty) empty.colSpan = 5 + columnKeys.filter(k => visibleColumns[k]).length;
+  }
+  function setColumnVisibility(key, enabled) {
+    visibleColumns[key] = enabled;
+    try { localStorage.setItem('utm_cols_v1', JSON.stringify(visibleColumns)); } catch (_) {}
+    applyColumnVisibility();
+  }
+  document.querySelectorAll('.col-toggle').forEach(cb => {
+    cb.addEventListener('change', () => setColumnVisibility(cb.dataset.col, cb.checked));
+  });
+
+  let state = {
+    lists: JSON.parse(JSON.stringify(DEFAULT_LISTS)),
+    rows: [],
+    deletedStack: [],
+    activePkgFilter: "__ALL__",
+    hintsOn: true,
+    lightTheme: false
+  };
+
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.lists) state.lists = Object.assign(JSON.parse(JSON.stringify(DEFAULT_LISTS)), parsed.lists);
+        if (Array.isArray(parsed.rows)) state.rows = parsed.rows;
+        if (typeof parsed.hintsOn === "boolean") state.hintsOn = parsed.hintsOn;
+        if (typeof parsed.lightTheme === "boolean") state.lightTheme = parsed.lightTheme;
+      }
+    } catch (e) {}
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        lists: state.lists,
+        rows: state.rows,
+        hintsOn: state.hintsOn,
+        lightTheme: state.lightTheme
+      }));
+    } catch (e) {}
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(t._timer);
+    t._timer = setTimeout(() => t.classList.remove("show"), 2000);
+  }
+
+  function copyText(text, msg) {
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => showToast(msg || "Скопировано!")).catch(() => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      showToast(msg || "Скопировано!");
+    });
+  }
+
+  const datePicker = document.getElementById("datePicker");
+  const dateCodeEl = document.getElementById("dateCode");
+
+  function formatDateCode(dateObj) {
+    const dd = String(dateObj.getDate()).padStart(2, "0");
+    const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+    const yy = String(dateObj.getFullYear()).slice(-2);
+    return dd + mm + yy;
+  }
+
+  function setDate(offsetDays) {
+    const d = new Date();
+    d.setDate(d.getDate() + (offsetDays || 0));
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    datePicker.value = `${yyyy}-${mm}-${dd}`;
+    dateCodeEl.textContent = formatDateCode(d);
+    updatePreview();
+  }
+
+  datePicker.addEventListener("change", () => {
+    if (datePicker.value) {
+      const [y, m, d] = datePicker.value.split("-").map(Number);
+      dateCodeEl.textContent = formatDateCode(new Date(y, m - 1, d));
+    }
+    updatePreview();
+  });
+
+  document.getElementById("btnToday").addEventListener("click", () => setDate(0));
+  document.getElementById("btnTomorrow").addEventListener("click", () => setDate(1));
+
+  function applyDateToken(val) {
+    const code = dateCodeEl.textContent || "";
+    return (val || "").replace(/\{date\}/gi, code);
+  }
+
+  function buildUrl(base, params) {
+    let cleanBase = (base || "").trim() || "https://example.com/";
+    if (!/^https?:\/\//i.test(cleanBase)) cleanBase = "https://" + cleanBase;
+
+    const queryParts = [];
+    ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"].forEach((key) => {
+      const v = applyDateToken(params[key] || "").trim();
+      if (v) queryParts.push(`${key}=${encodeURIComponent(v)}`);
+    });
+
+    if (!queryParts.length) return cleanBase;
+    const sep = cleanBase.includes("?") ? "&" : "?";
+    return cleanBase + sep + queryParts.join("&");
+  }
+
+  const pkgInput = document.getElementById("pkgInput");
+  const formInput = document.getElementById("formInput");
+  const urlInput = document.getElementById("urlInput");
+  const utmFields = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"];
+
+  function updatePreview() {
+    const params = {};
+    utmFields.forEach(k => params[k] = document.getElementById(k).value);
+    document.getElementById("previewUrl").textContent = buildUrl(urlInput.value, params);
+  }
+
+  [pkgInput, formInput, urlInput, ...utmFields.map(id => document.getElementById(id))].forEach(el => {
+    el.addEventListener("input", updatePreview);
+  });
+
+  document.getElementById("copyPreviewBtn").addEventListener("click", () => {
+    copyText(document.getElementById("previewUrl").textContent, "Превью ссылки скопировано");
+  });
+
+  function renderDropdowns() {
+    document.querySelectorAll(".field[data-list]").forEach(field => {
+      const listKey = field.getAttribute("data-list");
+      const wrap = field.querySelector(".input-wrap");
+      const container = field.querySelector(".dd-items");
+      const input = field.querySelector("input[type='text']");
+      const items = state.lists[listKey] || [];
+
+      container.innerHTML = "";
+      if (!items.length) {
+        const empty = document.createElement("div");
+        empty.className = "dd-empty";
+        empty.textContent = "Список пуст — впишите своё значение выше";
+        container.appendChild(empty);
+        return;
+      }
+
+      items.forEach((val, idx) => {
+        const row = document.createElement("div");
+        row.className = "dd-item";
+
+        const span = document.createElement("span");
+        span.className = "dd-val";
+        span.textContent = val;
+        span.title = val;
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "dd-del";
+        delBtn.title = "Удалить из списка";
+        delBtn.textContent = "✕";
+
+        delBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          state.lists[listKey].splice(idx, 1);
+          saveState();
+          renderDropdowns();
+          showToast(`Удалено: ${val}`);
+        });
+
+        row.addEventListener("click", () => {
+          input.value = val;
+          wrap.classList.remove("open");
+          updatePreview();
+        });
+
+        row.appendChild(span);
+        row.appendChild(delBtn);
+        container.appendChild(row);
+      });
+    });
+  }
+
+  document.querySelectorAll(".field[data-list]").forEach(field => {
+    const wrap = field.querySelector(".input-wrap");
+    const input = field.querySelector("input[type='text']");
+    input.addEventListener("focus", () => {
+      document.querySelectorAll(".input-wrap.open").forEach(w => w.classList.remove("open"));
+      wrap.classList.add("open");
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest(".input-wrap")) {
+      document.querySelectorAll(".input-wrap.open").forEach(w => w.classList.remove("open"));
+    }
+  });
+
+  document.querySelectorAll(".btn-add-opt").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-add");
+      const targetId = btn.getAttribute("data-target") || key;
+      const val = document.getElementById(targetId).value.trim();
+      if (!val) {
+        showToast("Сначала введите значение в поле");
+        return;
+      }
+      if (!state.lists[key].includes(val)) {
+        state.lists[key].unshift(val);
+        saveState();
+        renderDropdowns();
+        showToast(`Добавлено в список: ${val}`);
+      } else {
+        showToast("Такое значение уже есть в списке");
+      }
+    });
+  });
+
+  document.getElementById("addRowBtn").addEventListener("click", () => {
+    const srcInput = document.getElementById("utm_source");
+    const srcVal = applyDateToken(srcInput.value).trim();
+    if (!srcVal) {
+      srcInput.focus();
+      showToast("Заполните обязательное поле utm_source");
+      return;
+    }
+
+    const pkgVal = pkgInput.value.trim();
+    const formVal = formInput.value.trim();
+
+    if (pkgVal && !state.lists.packages.includes(pkgVal)) state.lists.packages.push(pkgVal);
+    if (formVal && !state.lists.forms.includes(formVal)) state.lists.forms.push(formVal);
+
+    const row = {
+      id: Date.now() + Math.random(),
+      enabled: true,
+      pkg: pkgVal || "Без пакета",
+      form: formVal,
+      baseUrl: urlInput.value.trim() || "https://example.com/",
+      utm_source: srcVal,
+      utm_medium: applyDateToken(document.getElementById("utm_medium").value).trim(),
+      utm_campaign: applyDateToken(document.getElementById("utm_campaign").value).trim(),
+      utm_content: applyDateToken(document.getElementById("utm_content").value).trim(),
+      utm_term: applyDateToken(document.getElementById("utm_term").value).trim()
+    };
+
+    state.rows.push(row);
+    saveState();
+    renderDropdowns();
+    renderPackages();
+    renderTable();
+
+    srcInput.value = "";
+    srcInput.focus();
+    updatePreview();
+    showToast("Строка добавлена в карту");
+  });
+
+  document.getElementById("undoBtn").addEventListener("click", () => {
+    if (!state.deletedStack.length) return;
+    const restored = state.deletedStack.pop();
+    state.rows.push(restored);
+    saveState();
+    renderPackages();
+    renderTable();
+    showToast("Строка восстановлена");
+  });
+
+  function renderPackages() {
+    const strip = document.getElementById("packagesStrip");
+    const select = document.getElementById("pkgFilterSelect");
+    const pkgCounts = {};
+
+    state.rows.forEach(r => {
+      const p = r.pkg || "Без пакета";
+      pkgCounts[p] = (pkgCounts[p] || 0) + 1;
+    });
+
+    const pkgNames = Object.keys(pkgCounts);
+
+    if (state.activePkgFilter !== "__ALL__" && !pkgCounts[state.activePkgFilter]) {
+      state.activePkgFilter = "__ALL__";
+    }
+
+    select.innerHTML = `<option value="__ALL__">Все пакеты в карте (${state.rows.length})</option>`;
+    pkgNames.forEach(name => {
+      const opt = document.createElement("option");
+      opt.value = name;
+      opt.textContent = `${name} (${pkgCounts[name]})`;
+      if (state.activePkgFilter === name) opt.selected = true;
+      select.appendChild(opt);
+    });
+
+    strip.innerHTML = "";
+    if (!pkgNames.length) {
+      strip.innerHTML = `<span class="pkg-label">Сохранённые пакеты: пока нет — добавьте первую строку выше</span>`;
+      return;
+    }
+
+    const allPill = document.createElement("button");
+    allPill.type = "button";
+    allPill.className = "pkg-pill" + (state.activePkgFilter === "__ALL__" ? " active" : "");
+    allPill.textContent = `Все (${state.rows.length})`;
+    allPill.addEventListener("click", () => {
+      state.activePkgFilter = "__ALL__";
+      renderPackages();
+      renderTable();
+    });
+    strip.appendChild(allPill);
+
+    pkgNames.forEach(name => {
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "pkg-pill" + (state.activePkgFilter === name ? " active" : "");
+      pill.textContent = `${name} (${pkgCounts[name]})`;
+      pill.addEventListener("click", () => {
+        state.activePkgFilter = name;
+        pkgInput.value = name === "Без пакета" ? "" : name;
+        renderPackages();
+        renderTable();
+      });
+      strip.appendChild(pill);
+    });
+  }
+
+  document.getElementById("pkgFilterSelect").addEventListener("change", (e) => {
+    state.activePkgFilter = e.target.value;
+    renderPackages();
+    renderTable();
+  });
+
+  document.getElementById("searchInput").addEventListener("input", renderTable);
+
+  function getFilteredRows() {
+    const q = document.getElementById("searchInput").value.trim().toLowerCase();
+    return state.rows.filter(r => {
+      if (state.activePkgFilter !== "__ALL__" && (r.pkg || "Без пакета") !== state.activePkgFilter) return false;
+      if (!q) return true;
+      const hay = [r.form, r.utm_source, r.utm_medium, r.utm_campaign, r.utm_content, r.utm_term, r.baseUrl].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("mapTableBody");
+    const filtered = getFilteredRows();
+    const activeFiltered = filtered.filter(r => r.enabled);
+
+    document.getElementById("undoCount").textContent = state.deletedStack.length;
+    document.getElementById("countSheets").textContent = activeFiltered.length;
+    document.getElementById("countUtmUrl").textContent = activeFiltered.length;
+    document.getElementById("countLinks").textContent = activeFiltered.length;
+
+    tbody.innerHTML = "";
+    if (!filtered.length) {
+      tbody.innerHTML = `<tr><td colspan="${5 + columnKeys.filter(k => visibleColumns[k]).length}" class="empty-table"><span>В этой выборке пока нет строк. Заполните <b>utm_source</b> выше и нажмите «+ Добавить строку в карту».</span></td></tr>`;
+      return;
+    }
+
+    filtered.forEach((row, index) => {
+      const tr = document.createElement("tr");
+      if (!row.enabled) tr.classList.add("disabled-row");
+
+      const finalUrl = buildUrl(row.baseUrl, row);
+
+      tr.innerHTML = `
+        <td>
+          <label class="switch" title="Включить или выключить строку">
+            <input type="checkbox" ${row.enabled ? "checked" : ""}>
+            <span class="slider"></span>
+          </label>
+        </td>
+        <td>${index + 1}</td>
+        <td><input class="cell-edit" data-field="form" value="${escapeHtml(row.form)}"></td>
+        <td class="col-utm_source"><input class="cell-edit" data-field="utm_source" value="${escapeHtml(row.utm_source)}"></td>
+        <td class="col-utm_medium"><input class="cell-edit" data-field="utm_medium" value="${escapeHtml(row.utm_medium)}"></td>
+        <td class="col-utm_campaign"><input class="cell-edit" data-field="utm_campaign" value="${escapeHtml(row.utm_campaign)}"></td>
+        <td class="col-utm_content"><input class="cell-edit" data-field="utm_content" value="${escapeHtml(row.utm_content)}"></td>
+        <td class="col-utm_term"><input class="cell-edit" data-field="utm_term" value="${escapeHtml(row.utm_term)}"></td>
+        <td class="final-url-cell" title="${escapeHtml(finalUrl)}">${escapeHtml(finalUrl)}</td>
+        <td>
+          <div class="row-actions">
+            <button type="button" class="btn-copy-row" title="Скопировать ссылку">Копир.</button>
+            <button type="button" class="btn-del-row" title="Удалить строку">✕</button>
+          </div>
+        </td>
+      `;
+
+      const cb = tr.querySelector("input[type='checkbox']");
+      cb.addEventListener("change", () => {
+        row.enabled = cb.checked;
+        saveState();
+        renderTable();
+      });
+
+      tr.querySelectorAll("input.cell-edit").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const f = inp.getAttribute("data-field");
+          row[f] = inp.value;
+          const updated = buildUrl(row.baseUrl, row);
+          const urlCell = tr.querySelector(".final-url-cell");
+          urlCell.textContent = updated;
+          urlCell.title = updated;
+          saveState();
+        });
+      });
+
+      tr.querySelector(".btn-copy-row").addEventListener("click", () => {
+        copyText(buildUrl(row.baseUrl, row), "Ссылка скопирована");
+      });
+
+      tr.querySelector(".btn-del-row").addEventListener("click", () => {
+        const realIdx = state.rows.findIndex(x => x.id === row.id);
+        if (realIdx !== -1) {
+          const [removed] = state.rows.splice(realIdx, 1);
+          state.deletedStack.push(removed);
+          saveState();
+          renderPackages();
+          renderTable();
+          showToast("Строка удалена");
+        }
+      });
+
+      tbody.appendChild(tr);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  document.getElementById("enableAllBtn").addEventListener("click", () => {
+    getFilteredRows().forEach(r => r.enabled = true);
+    saveState();
+    renderTable();
+  });
+
+  document.getElementById("disableAllBtn").addEventListener("click", () => {
+    getFilteredRows().forEach(r => r.enabled = false);
+    saveState();
+    renderTable();
+  });
+
+  document.getElementById("copySheetsBtn").addEventListener("click", () => {
+    const active = getFilteredRows().filter(r => r.enabled);
+    if (!active.length) return showToast("Нет включённых строк");
+    const lines = active.map(r => [
+      r.form, r.baseUrl,
+      ...columnKeys.filter(k => visibleColumns[k]).map(k => r[k] || ''),
+      buildUrl(r.baseUrl, r)
+    ].join("\t"));
+    copyText(lines.join("\n"), `Скопировано для Google Таблиц: ${active.length}`);
+  });
+
+  document.getElementById("copyUtmUrlBtn").addEventListener("click", () => {
+    const active = getFilteredRows().filter(r => r.enabled);
+    if (!active.length) return showToast("Нет включённых строк");
+    const lines = active.map(r => {
+      const label = [r.form, r.utm_source, r.utm_medium, r.utm_campaign].filter(Boolean).join(" / ");
+      return `${label} — ${buildUrl(r.baseUrl, r)}`;
+    });
+    copyText(lines.join("\n"), `Скопировано UTM + Ссылка: ${active.length}`);
+  });
+
+  document.getElementById("copyLinksBtn").addEventListener("click", () => {
+    const active = getFilteredRows().filter(r => r.enabled);
+    if (!active.length) return showToast("Нет включённых строк");
+    const lines = active.map(r => buildUrl(r.baseUrl, r));
+    copyText(lines.join("\n"), `Скопировано ссылок: ${active.length}`);
+  });
+
+  document.getElementById("resetListsBtn").addEventListener("click", () => {
+    state.lists = JSON.parse(JSON.stringify(DEFAULT_LISTS));
+    saveState();
+    renderDropdowns();
+    showToast("Справочники обновлены");
+  });
+
+  document.getElementById("exportJsonBtn").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({ lists: state.lists, rows: state.rows }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `utm-map-${dateCodeEl.textContent}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+
+  const importFileInput = document.getElementById("importFileInput");
+  document.getElementById("importJsonBtn").addEventListener("click", () => importFileInput.click());
+  importFileInput.addEventListener("change", (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(reader.result);
+        if (data.lists) state.lists = Object.assign(JSON.parse(JSON.stringify(DEFAULT_LISTS)), data.lists);
+        if (Array.isArray(data.rows)) state.rows = data.rows;
+        saveState();
+        renderDropdowns();
+        renderPackages();
+        renderTable();
+        showToast("База JSON успешно загружена");
+      } catch (err) {
+        showToast("Ошибка чтения JSON-файла");
+      }
+      importFileInput.value = "";
+    };
+    reader.readAsText(file);
+  });
+
+  const toggleHintsBtn = document.getElementById("toggleHintsBtn");
+  function applyHintsState() {
+    document.body.classList.toggle("hints-off", !state.hintsOn);
+    toggleHintsBtn.textContent = state.hintsOn ? "💡 Подсказки: ВКЛ" : "💡 Подсказки: ВЫКЛ";
+  }
+
+  toggleHintsBtn.addEventListener("click", () => {
+    state.hintsOn = !state.hintsOn;
+    saveState();
+    applyHintsState();
+    showToast(state.hintsOn ? "Подсказки включены" : "Подсказки скрыты");
+  });
+
+  const toggleThemeBtn = document.getElementById("toggleThemeBtn");
+  function applyThemeState() {
+    document.body.classList.toggle("light-theme", state.lightTheme);
+    toggleThemeBtn.textContent = state.lightTheme ? "☀️ Светлая" : "🌙 Тёмная";
+  }
+
+  toggleThemeBtn.addEventListener("click", () => {
+    state.lightTheme = !state.lightTheme;
+    saveState();
+    applyThemeState();
+    showToast(state.lightTheme ? "Включена светлая тема" : "Включена тёмная тема");
+  });
+
+  document.getElementById("guideToggle").addEventListener("click", () => {
+    document.getElementById("guideBox").classList.toggle("open");
+  });
+
+  document.getElementById("copyPromoBtn").addEventListener("click", () => {
+    copyText("KSENIA", "Промокод KSENIA скопирован");
+  });
+
+  applyColumnVisibility();
+  loadState();
+  setDate(0);
+  applyHintsState();
+  applyThemeState();
+  renderDropdowns();
+  renderPackages();
+  renderTable();
+})();
+</script>
+<script>
+(() => {
+  if (!('serviceWorker' in navigator) || !['https:', 'http:'].includes(location.protocol)) return;
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    console.warn('Офлайн-режим недоступен. Проверьте подключение и откройте приложение снова.');
+  });
+  let installPrompt;
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'btn-toggle-top';
+  button.textContent = '📲 Установить приложение'; button.hidden = true;
+  document.querySelector('.brand').append(button);
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault(); installPrompt = event; button.hidden = false;
+  });
+  button.addEventListener('click', async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const result = await installPrompt.userChoice;
+    installPrompt = null; button.hidden = true;
+  });
+  window.addEventListener('appinstalled', () => { button.hidden = true; installPrompt = null; });
+})();
+</script>
+</body>
+</html>
